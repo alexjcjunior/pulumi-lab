@@ -1,0 +1,47 @@
+# Dependências e saída local
+node_modules/
+/bin/
+/dist/
+/coverage/
+*.tsbuildinfo
+
+# Pulumi: estado, configurações de stack locais e planos
+.pulumi/
+Pulumi.*.yaml
+!Pulumi.dev.example.yaml
+/preview-eks.json
+/preview-*.json
+*.tfstate
+*.tfstate.*
+
+# Credenciais e configurações locais
+.env
+.env.*
+!.env.example
+.aws/
+.kube/
+kubeconfig*
+*.kubeconfig
+credentials
+credentials.*
+secrets.*
+*passphrase*
+*.pem
+*.key
+*.p12
+*.pfx
+*.kdbx
+*.local
+
+# Logs, backups e pacotes gerados
+*.log
+logs/
+backups/
+*.bak
+*.backup
+*.old
+*.orig
+*~
+*.tgz
+.DS_Store
+Thumbs.db

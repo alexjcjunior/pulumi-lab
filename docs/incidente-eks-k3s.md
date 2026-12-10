@@ -1,0 +1,25 @@
+# Incidente de disponibilidade do K3s e substituição do EKS
+
+## Sintomas e impacto
+
+Após o desligamento do ambiente, o MiniStack recuperou os metadados persistidos dos recursos AWS simulados. O contêiner K3s associado ao EKS desapareceu. A API EKS ainda retornava `ACTIVE` enquanto a API Kubernetes estava indisponível, o que impedia a administração do cluster e o acesso aos workloads pela API.
+
+A causa raiz da perda do K3s e o comportamento da sua persistência após desligamento seguem em investigação. Os volumes configurados no Compose pertencem ao MiniStack. A presença dos volumes e o status `ACTIVE` do EKS descrevem partes do ambiente diferentes do ciclo de vida do contêiner K3s.
+
+## Conflito na substituição
+
+Uma tentativa de substituir o cluster e o Node Group pelo Pulumi retornou HTTP 409, `ResourceInUseException: Cluster already exists with name: pulumi-lab-eks`. A criação do substituto ocorreu enquanto o simulador ainda mantinha o cluster com o mesmo nome.
+
+A configuração atual usa `deleteBeforeReplace: true` nos dois recursos. O Node Group referencia o nome do cluster e inclui o cluster em `dependsOn`. Para uma substituição dos dois, a ordem pretendida é excluir o Node Group, excluir o EKS, criar o EKS e criar o Node Group. Essa mudança trata a colisão de nomes. A investigação sobre a perda do K3s permanece aberta.
+
+## Recuperação por recriação
+
+A recuperação integral do laboratório consiste em executar `pulumi destroy --stack dev` com o MiniStack acessível e em seguida executar `pulumi up --stack dev` para recriar os recursos. Esse procedimento é destrutivo. Revise os previews descritos no README antes de cada etapa, confirme que o endpoint é local e aguarde o término da destruição antes da recriação.
+
+Após a recriação, consulte o status pela API EKS simulada, confirme o contêiner e a porta com Docker, gere novamente o kubeconfig e valide `/readyz` e `kubectl get nodes`. Reinstale o chart Helm se precisar restaurar o workload. A recriação recupera o ambiente descartável. A retenção dos dados anteriores depende da persistência do K3s, que ainda precisa ser caracterizada.
+
+## Investigação pendente
+
+- Registrar eventos e logs do Docker e do MiniStack antes e depois de parar, reiniciar ou remover o simulador.
+- Identificar a política de reinício, os mounts e o armazenamento do contêiner K3s.
+- Comparar a recuperação da API simulada com a prontidão do Kubernetes em cada cenário.

@@ -1,0 +1,16 @@
+# Copie para Pulumi.dev.yaml. Use source ./env.sh para as credenciais fictícias.
+config:
+  aws:region: us-east-1
+  aws:skipCredentialsValidation: "true"
+  aws:skipRequestingAccountId: "true"
+  aws:skipMetadataApiCheck: "true"
+  aws:skipRegionValidation: "true"
+  aws:s3UsePathStyle: "true"
+  aws:endpoints:
+    - s3: http://localhost:4567
+      iam: http://localhost:4567
+      sqs: http://localhost:4567
+      dynamodb: http://localhost:4567
+      sts: http://localhost:4567
+      ec2: http://localhost:4567
+      eks: http://localhost:4567

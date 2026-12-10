@@ -1,0 +1,35 @@
+services:
+  ministack:
+    image: e4df975ccaca
+    container_name: ministack-pulumi
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:4567:4566"
+
+    environment:
+      PERSIST_STATE: "1"
+      STATE_DIR: /var/lib/ministack/state
+      S3_PERSIST: "1"
+      S3_DATA_DIR: /var/lib/ministack/s3
+      DOCKER_NETWORK: pulumi-lab-network
+      EKS_BASE_PORT: "16443"
+
+    volumes:
+      - ministack-state:/var/lib/ministack/state
+      - ministack-s3:/var/lib/ministack/s3
+      - /var/run/docker.sock:/var/run/docker.sock
+
+    networks:
+      - pulumi-network
+
+volumes:
+  ministack-state:
+    name: pulumi-lab-ministack-state
+  ministack-s3:
+    name: pulumi-lab-ministack-s3
+
+networks:
+  pulumi-network:
+    name: pulumi-lab-network
+    driver: bridge
