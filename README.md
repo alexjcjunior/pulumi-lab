@@ -1,3 +1,5 @@
+[![CI](https://github.com/alexjcjunior/pulumi-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/alexjcjunior/pulumi-lab/actions/workflows/ci.yml)
+
 # Pulumi Lab
 
 Laboratório local de DevOps, SRE e Platform Engineering em desenvolvimento. O projeto exercita infraestrutura como código com Pulumi e TypeScript, validação em duas camadas (API de infraestrutura e API Kubernetes) e recuperação de falhas em um ambiente descartável.
