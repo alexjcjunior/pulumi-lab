@@ -45,3 +45,14 @@ backups/
 *.tgz
 .DS_Store
 Thumbs.db
+
+# Python e relatorios locais
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+health-report*.json
+.coverage
+.coverage.*

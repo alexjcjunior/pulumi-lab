@@ -14,25 +14,13 @@ permissions:
 
 jobs:
   validate:
-    name: Validate Infrastructure and Helm
+    name: Validate Helm
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Validate TypeScript
-        run: npx tsc --noEmit
 
       - name: Setup Helm
         uses: azure/setup-helm@v5
@@ -44,3 +32,27 @@ jobs:
 
       - name: Render Helm templates
         run: helm template lab-web helm/nginx
+
+  python-and-bash:
+    name: Validate Python and Bash
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: python -m pytest
+      - run: shellcheck -x scripts/*.sh
+      - shell: bash
+        run: |
+          for script in scripts/*.sh; do
+            bash -n "$script"
+          done
