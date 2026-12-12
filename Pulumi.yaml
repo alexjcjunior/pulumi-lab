@@ -1,9 +1,10 @@
 name: pulumi-lab
-description: A minimal AWS TypeScript Pulumi program
+description: Infrastructure lab for simulated AWS and local Kubernetes
 runtime:
-  name: nodejs
+  name: python
   options:
-    packagemanager: npm
+    toolchain: pip
+    virtualenv: .venv
 config:
   pulumi:tags:
     value:
