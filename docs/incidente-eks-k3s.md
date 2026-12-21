@@ -25,3 +25,7 @@ Após a recriação, consulte o status pela API EKS simulada, confirme o contêi
 - Comparar a recuperação da API simulada com a prontidão do Kubernetes em cada cenário.
 
 Na validação final da migração, o MiniStack respondeu HTTP 200 e o EKS retornou ACTIVE, enquanto o contêiner K3s correspondente não estava em execução. O diagnóstico sinalizou a inconsistência. O caso segue em investigação.
+
+Em 21/12/2026, o INC-002 foi reproduzido novamente. O MiniStack estava saudavel e devolveu EKS ACTIVE, mas o container K3s correspondente nao estava em execucao. O preview com refresh mostrou somente duas atualizacoes de tags dos NAT Gateways e 30 recursos sem alteracoes. A causa raiz da perda do K3s e sua persistencia continuam em investigacao.
+
+A recuperação autorizada em 21/12/2026 excluiu e recriou exclusivamente a stack pulumi-lab/dev, com 32 recursos em cada operação. O K3s passou a responder em 16446, com um node Ready e a aplicação NGINX disponível. A perda de persistência do K3s permanece em investigação.

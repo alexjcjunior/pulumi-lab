@@ -9,6 +9,7 @@ Laboratório local de DevOps e SRE para praticar infraestrutura como código, au
 ```mermaid
 flowchart LR
     GH["GitHub Actions · runner hospedado"] --> CI["Ruff, Pytest, ShellCheck e Helm"]
+    CI --> Gate["Docker build e Trivy Security Gate"]
     subgraph Local["WSL2 · execução local"]
         Scripts["Scripts Bash e diagnóstico Python"] --> Pulumi["Pulumi Python · stack dev"]
         Pulumi -->|"APIs em loopback :4567"| Mini["MiniStack · Docker"]
@@ -17,7 +18,8 @@ flowchart LR
         Mini --> Vol[("Volumes do MiniStack")]
         Mini -->|"Docker socket"| K3s["K3s · API Kubernetes"]
         Scripts -->|"Helm e kubectl"| K3s
-        K3s --> Nginx["NGINX · Deployment e Service ClusterIP"]
+        Build["Dockerfile NGINX endurecido"] -->|"Import containerd"| K3s
+        K3s --> Nginx["NGINX 8080 · Deployment e Service ClusterIP"]
     end
 ```
 
@@ -29,13 +31,14 @@ O MiniStack simula as APIs AWS. O K3s roda em um contêiner de verdade e é onde
 | --- | --- |
 | `__main__.py`, `components/*.py` | Programa Pulumi Python, recursos e 27 outputs |
 | `ministack/docker-compose.yml`, `env.sh`, `Pulumi.dev.example.yaml` | Simulador, credenciais fictícias e configuração local |
+| `docker/nginx/` | Dockerfile NGINX com base fixada e pacotes corrigidos |
 | `helm/nginx/` | Chart da aplicação |
 | `scripts/`, `tests/` | Rotinas operacionais, diagnóstico e testes |
 | `.github/workflows/ci.yml`, `docs/` | CI, decisões técnicas, incidentes e validações |
 
 ## Instalação
 
-Requer Linux ou WSL2, Docker com Compose v2, Bash, Python 3.12 com `venv`, Pulumi CLI, Helm 3 e kubectl. No Ubuntu, o pacote `python3-venv` fornece o suporte a `ensurepip`. A porta do MiniStack é `4567` no host e o K3s usa uma porta local atribuída a partir de `16443`. O MiniStack monta o socket do Docker para criar o contêiner K3s.
+Requer Linux ou WSL2, Docker com Compose v2, Bash, Python 3.12 com `venv`, Pulumi CLI, Helm 3, kubectl e Trivy. No Ubuntu, o pacote `python3-venv` fornece o suporte a `ensurepip`. A porta do MiniStack é `4567` no host e o K3s usa uma porta local atribuída a partir de `16443`. O MiniStack monta o socket do Docker para criar o contêiner K3s.
 
 ```bash
 python3 -m venv .venv
@@ -63,7 +66,7 @@ Identifique o contêiner K3s e a porta exposta no host. O valor de `K3S_CONTAINE
 docker ps --format '{{.Names}}' | grep 'ministack-eks-.*pulumi-lab-eks$'
 K3S_CONTAINER=ministack-eks-000000000000-us-east-1-pulumi-lab-eks
 K3S_PORT="$(docker port "$K3S_CONTAINER" 6443/tcp | awk -F: '/^127[.]0[.]0[.]1:/ {print $NF; exit}')"
-export LAB_KUBECONFIG="$HOME/.kube/pulumi-lab.kubeconfig"
+export LAB_KUBECONFIG="$HOME/.kube/pulumi-lab-eks.yaml"
 (
   set -euo pipefail
   test -n "$K3S_PORT"
@@ -76,8 +79,9 @@ export LAB_KUBECONFIG="$HOME/.kube/pulumi-lab.kubeconfig"
   mv -- "$config_tmp" "$LAB_KUBECONFIG"
 )
 kubectl --kubeconfig "$LAB_KUBECONFIG" --request-timeout=10s get nodes
+docker build -t pulumi-lab-nginx:1.0.0 docker/nginx
 ./scripts/deploy.sh
-kubectl --kubeconfig "$LAB_KUBECONFIG" -n lab port-forward svc/nginx-nginx 8080:80
+kubectl --kubeconfig "$LAB_KUBECONFIG" -n helm-lab port-forward svc/lab-web-nginx 8080:80
 ```
 
 Com o port-forward ativo, execute `LAB_HTTP_URL=http://127.0.0.1:8080/ ./scripts/health-check.sh` em outro terminal. Gere novamente o kubeconfig quando porta ou certificados mudarem.
@@ -89,7 +93,7 @@ Com o port-forward ativo, execute `LAB_HTTP_URL=http://127.0.0.1:8080/ ./scripts
 | `start-lab.sh` | Sobe o MiniStack com Compose sem recriar contêiner existente e aguarda os checks |
 | `stop-lab.sh` | Pede confirmação e para o serviço, preservando os volumes |
 | `provision.sh --preview-only` | Valida endpoints locais e exibe o plano mesmo se a API Kubernetes estiver indisponível |
-| `deploy.sh` | Confere a porta do K3s e aplica a release Helm no namespace `lab`, com validação do rollout |
+| `deploy.sh` | Confere a porta do K3s e aplica a release Helm no namespace `helm-lab`, com gate Trivy, import no containerd e validação do rollout |
 | `status.sh` | Lista contêineres, portas e stacks e executa os checks |
 | `health-check.sh` | Verifica HTTP do MiniStack, VPCs, estado EKS, prontidão do K3s e HTTP da aplicação quando configurado |
 
@@ -107,7 +111,7 @@ Se o EKS estiver `ACTIVE` e o Kubernetes indisponível, consulte o [INC-002](doc
 .venv/bin/shellcheck -x scripts/*.sh
 for script in scripts/*.sh; do bash -n "$script"; done
 helm lint helm/nginx
-helm template lab-web helm/nginx
+helm template lab-web helm/nginx --namespace helm-lab
 ```
 
-A CI do GitHub executa os checks de código e Helm sem acessar o simulador. Consulte a [migração](docs/migracao-python.md), os [resultados](docs/validacoes.md) e o [roadmap](ROADMAP.md).
+A CI do GitHub executa os checks de código, Helm e o Security Gate Trivy. O gate bloqueia HIGH e CRITICAL no filesystem, imagem e configuração. Veja [hardening e evidências](docs/devsecops-hardening.md). Consulte a [migração](docs/migracao-python.md), os [resultados](docs/validacoes.md) e o [roadmap](ROADMAP.md).

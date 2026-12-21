@@ -22,6 +22,7 @@ Pulumi.*.yaml
 .kube/
 kubeconfig*
 *.kubeconfig
+pulumi-lab-eks.yaml
 credentials
 credentials.*
 secrets.*
@@ -54,5 +55,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 health-report*.json
+trivy-*.json
+*.sarif
 .coverage
 .coverage.*
