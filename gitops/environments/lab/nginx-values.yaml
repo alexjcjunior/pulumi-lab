@@ -1,0 +1,6 @@
+replicaCount: 2
+image:
+  repository: ghcr.io/alexjcjunior/pulumi-lab-nginx
+  tag: sha-950da26a56473f8070dc780c0c7361e95d211b80
+  digest: sha256:8b490ac67927d3392a549d3214c2509123c4b9f12148a89995e4ae6823249f1f
+  pullPolicy: IfNotPresent

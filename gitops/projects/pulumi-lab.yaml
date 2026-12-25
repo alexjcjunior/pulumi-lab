@@ -1,0 +1,18 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: pulumi-lab
+  namespace: argocd
+spec:
+  description: NGINX no cluster local Pulumi Lab
+  sourceRepos:
+    - https://github.com/alexjcjunior/pulumi-lab.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: helm-lab
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - group: apps
+      kind: Deployment
+    - group: ""
+      kind: Service

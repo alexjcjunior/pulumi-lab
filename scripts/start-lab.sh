@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-# shellcheck source=scripts/lifecycle.sh
-source "$(dirname -- "${BASH_SOURCE[0]}")/lifecycle.sh"
+# shellcheck source=scripts/gitops.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/gitops.sh"
 
 if [[ "${1:-}" == --help || "${1:-}" == -h ]]; then
-    printf 'Uso: %s [--profile core|app|full]\ncore inicia MiniStack e K3d; app inclui suas dependências; padrão full.\n' "$0"
+    printf 'Uso: %s [--profile core|app|gitops|full]\ncore inicia MiniStack e K3d; app inicia NGINX; gitops prepara ArgoCD; full inicia os componentes provisionados.\n' "$0"
     exit 0
 fi
 parse_profile start "$@"
@@ -52,11 +52,25 @@ kube wait --for=condition=Ready "node/$K3S" --timeout=120s --request-timeout=130
 reconcile_ministack_service
 ministack_service_ready || die "Endpoint interno do MiniStack indisponível."
 
-if [[ "$LAB_PROFILE" == core ]]; then
+manager="$(application_manager)" || die "Não foi possível identificar a autoridade de lab-web."
+if [[ "$LAB_PROFILE" == gitops ]]; then
+    bootstrap_argocd
+    log "ArgoCD pronto. Use app-mode.sh gitops somente após a publicação dos manifests."
+fi
+if [[ "$LAB_PROFILE" == core || "$LAB_PROFILE" == gitops ]]; then
     current="$(workloads)"
     if [[ "$(intent)" != RUNNING ]] || ! all_ready "$current"; then
         write_intent CORE_RUNNING "$(saved_replicas)"
     fi
+    "$LAB_ROOT/scripts/status.sh"
+    exit
+fi
+
+if [[ "$manager" == gitops ]]; then
+    wait_for_gitops_application || die "ArgoCD ainda não informou Synced e Healthy. Use status.sh para o diagnóstico."
+    smoke_test || die "Smoke test HTTP falhou."
+    ministack_from_app || die "Acesso ao EC2 simulado falhou."
+    write_intent RUNNING
     "$LAB_ROOT/scripts/status.sh"
     exit
 fi

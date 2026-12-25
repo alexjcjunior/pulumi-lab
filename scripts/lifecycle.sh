@@ -372,8 +372,8 @@ parse_profile() {
         *) die "Use --help para consultar os argumentos." ;;
     esac
     case "$LAB_PROFILE" in
-        core|app|full) ;;
-        *) die "Perfil indisponível: $LAB_PROFILE. Use core, app ou full." ;;
+        core|app|gitops|full) ;;
+        *) die "Perfil indisponível: $LAB_PROFILE. Use core, app, gitops ou full." ;;
     esac
 }
 

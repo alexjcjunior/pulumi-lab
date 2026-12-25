@@ -96,3 +96,22 @@ e kubeconfig em `~/.kube/pulumi-lab-poc.yaml`. O volume de teste é
 `pulumi-lab-poc-data`. Para operar a PoC, use `k3d cluster start pulumi-lab-poc`
 e `k3d cluster stop pulumi-lab-poc`. Os scripts do laboratório continuam
 direcionados ao K3d operacional. Veja as [evidências](fase-1a-k3d.md).
+
+## Perfil GitOps e transferência de autoridade
+
+`start-lab.sh --profile gitops` inicia o core e prepara o ArgoCD mediante
+os Security Gates. `full` inicia a aplicação com a autoridade existente.
+Com a Application presente, o start consulta sync e health no ArgoCD e
+o deploy via Helm CLI é bloqueado. Em modo local, `app` continua
+restaurando a imagem importada.
+
+O stop completo preserva a contagem declarada no Git quando a autoridade é
+do ArgoCD e para K3d e MiniStack. A parada parcial com `--soft`/perfil
+`app` fica reservada ao modo local. Para suspender novas reconciliações
+use `./scripts/app-mode.sh pause`; para retomá-las use `resume`.
+Essas operações não alteram a escala do NGINX.
+
+Use `app-mode.sh status` para consultar a autoridade,
+`app-mode.sh gitops` para ativá-la depois da publicação na `main` e
+`app-mode.sh local` para desanexar a Application sem cascata e voltar
+ao Helm CLI. Consulte o [runbook](runbooks/argocd-troubleshooting.md).

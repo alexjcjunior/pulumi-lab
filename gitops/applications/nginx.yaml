@@ -1,0 +1,21 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: lab-web
+  namespace: argocd
+spec:
+  project: pulumi-lab
+  source:
+    repoURL: https://github.com/alexjcjunior/pulumi-lab.git
+    targetRevision: main
+    path: helm/nginx
+    helm:
+      releaseName: lab-web
+      valueFiles:
+        - ../../gitops/environments/lab/nginx-values.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: helm-lab
+  syncPolicy:
+    syncOptions:
+      - FailOnSharedResource=true

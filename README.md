@@ -129,3 +129,12 @@ GHCR preparado exige despacho manual autorizado na `main`. O chart
 continua usando a imagem local por padrão e aceita digest do GHCR quando
 disponível. Consulte [Fase 1C](docs/fase-1c-ci-ghcr.md) para validar o
 render, publicar e reverter versões.
+
+## Fase 1D — ArgoCD e GitOps
+
+O perfil `gitops` prepara uma instalação não HA do ArgoCD no K3d dedicado.
+O bootstrap exige aprovação no gate HIGH/CRITICAL. Os manifests de
+`gitops/` definem o AppProject, a Application `lab-web` e a imagem do
+GHCR fixada por digest. O modo local continua operando com a imagem
+importada. Consulte o [relatório da Fase 1D](docs/fase-1d-argocd-gitops.md)
+para o estado da instalação, da segurança e da transferência.

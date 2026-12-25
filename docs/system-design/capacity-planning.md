@@ -53,3 +53,16 @@ O [relatório do K3d definitivo](../fase-1b-migracao-k3d.md) registra amostras
 de CPU e RAM dos perfis `core` e `full` e de duas paradas completas.
 O nó único e os addons desabilitados limitam consumo. O orçamento dos
 perfis `data`, `gitops` e `monitoring` permanece estimado.
+
+### Fase 1D — orçamento do ArgoCD no lab
+
+O bootstrap não HA reserva 275 milicores e 512 MiB para os quatro processos
+permanentes. Os limites somam 1,05 vCPU e 1152 MiB. O job de inicialização
+do Redis tem orçamento transitório de 25 milicores e 32 MiB em requests.
+ApplicationSet fica com zero réplicas, e Dex e notifications ficam
+desabilitados. A RAM planejada permanece dentro dos 1,2 GiB do perfil;
+os limites de CPU permitem rajadas acima dos 0,75 vCPU estimados.
+
+O gate de imagens impediu a instalação. O [relatório](../fase-1d-argocd-gitops.md)
+registra o consumo real de core e NGINX local. As medidas com ArgoCD e
+com NGINX sincronizado por GitOps ficam pendentes.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-# shellcheck source=scripts/lifecycle.sh
-source "$(dirname -- "${BASH_SOURCE[0]}")/lifecycle.sh"
+# shellcheck source=scripts/gitops.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/gitops.sh"
 
 case "${1:-}" in
     --help|-h) printf 'Uso: %s\nExibe estado, réplicas e consumo de recursos do Pulumi Lab.\n' "$0"; exit 0 ;;
@@ -23,13 +23,17 @@ printf 'MiniStack (AWS simulada): %s\nK3d pulumi-lab: %s\nIntenção registrada:
 state=DEGRADED
 if [[ "$mini" == running && "$k3s" == running ]] && verify_ministack && mini_ready && valid_kubeconfig && ministack_service_ready; then
     printf 'Kubernetes: /readyz OK\n'
-    if report="$(aws_simulated)" && current="$(workloads)"; then
+    if report="$(aws_simulated)" && current="$(workloads)" && manager="$(application_manager)"; then
         printf '%s\n' "$report"
         printf 'NAMESPACE\tTIPO\tNOME\tDESEJADAS\tREADY\tATUAIS\n%s\n' "$current"
+        printf 'Autoridade do NGINX: %s\n' "$manager"
+        if [[ "$manager" == gitops ]]; then
+            argo get "application/$ARGO_APP" -o 'custom-columns=APP:.metadata.name,SYNC:.status.sync.status,HEALTH:.status.health.status'
+        fi
         if [[ "$mode" == SOFT_STOPPED ]] && { [[ -z "$current" ]] || all_zero "$current"; } &&
             [[ "$(cut -f1-3 <<< "$current" | sort)" == "$(saved_replicas | cut -f1-3 | sort)" ]]; then
             state=SOFT_STOPPED
-        elif [[ "$mode" == CORE_RUNNING ]] && { [[ -z "$current" ]] || all_zero "$current"; }; then
+        elif [[ "$mode" == CORE_RUNNING ]] && { [[ "$manager" == gitops || -z "$current" ]] || all_zero "$current"; }; then
             state=CORE_RUNNING
         elif [[ "$mode" == RUNNING ]] && all_ready "$current"; then
             state=RUNNING

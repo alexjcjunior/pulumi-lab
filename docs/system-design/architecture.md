@@ -254,3 +254,21 @@ O registry fornece a referência por digest. O K3d preserva seu modo
 offline: carregar artefatos locais é uma operação separada da CI.
 A adoção do digest pelo cluster exige deploy autorizado. A reconciliação
 automática por ArgoCD permanece planejada. [Fase 1C](../fase-1c-ci-ghcr.md).
+
+## Fase 1D — Uma autoridade para o NGINX
+
+```mermaid
+flowchart LR
+  CI["GitHub Actions · build e Security Gate"] --> R["GHCR · imagem por digest"]
+  G["GitHub main · chart e valores lab"] --> A["ArgoCD · render Helm e reconciliação"]
+  A -->|"Somente no modo GitOps"| K["K3d · helm-lab · lab-web"]
+  R --> K
+  H["Helm CLI · imagem importada"] -->|"Somente no modo local"| K
+```
+
+A Application `lab-web` e a release Helm usam os mesmos nomes e namespace.
+O tracking por anotação evita trocar labels e selectors. O AppProject
+restringe o destino e os tipos de recursos. Os bindings do bootstrap
+limitam escrita aos dois recursos existentes em `helm-lab`. A troca
+entre os modos fica explícita no [guia GitOps](../../gitops/README.md).
+O bootstrap continua condicionado aos gates de terceiros.

@@ -1,0 +1,127 @@
+createClusterRoles: false
+
+global:
+  image:
+    tag: v3.6.7
+
+configs:
+  clusterCredentials:
+    lab-in-cluster:
+      server: https://kubernetes.default.svc
+      namespaces: helm-lab
+      clusterResources: false
+      config:
+        tlsClientConfig:
+          insecure: false
+  cm:
+    admin.enabled: "true"
+    application.resourceTrackingMethod: annotation
+    resource.inclusions: |
+      - apiGroups: [apps]
+        kinds: [Deployment, ReplicaSet]
+        clusters: [https://kubernetes.default.svc]
+      - apiGroups: [""]
+        kinds: [Service, Pod, Event]
+        clusters: [https://kubernetes.default.svc]
+  params:
+    server.insecure: false
+
+dex:
+  enabled: false
+notifications:
+  enabled: false
+applicationSet:
+  replicas: 0
+redis-ha:
+  enabled: false
+
+controller:
+  replicas: 1
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: 400m, memory: 512Mi}
+repoServer:
+  replicas: 1
+  resources:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {cpu: 350m, memory: 320Mi}
+server:
+  replicas: 1
+  service:
+    type: ClusterIP
+  ingress:
+    enabled: false
+  resources:
+    requests: {cpu: 50m, memory: 96Mi}
+    limits: {cpu: 200m, memory: 224Mi}
+redis:
+  enabled: true
+  resources:
+    requests: {cpu: 25m, memory: 32Mi}
+    limits: {cpu: 100m, memory: 96Mi}
+redisSecretInit:
+  resources:
+    requests: {cpu: 25m, memory: 32Mi}
+    limits: {cpu: 200m, memory: 96Mi}
+
+# O controller aplica apenas Deployment e Service em helm-lab.
+# O servidor lê o estado da aplicação e os logs no namespace.
+extraObjects:
+  - apiVersion: rbac.authorization.k8s.io/v1
+    kind: Role
+    metadata:
+      name: argocd-lab-reconcile
+      namespace: helm-lab
+    rules:
+      - apiGroups: [apps]
+        resources: [deployments]
+        resourceNames: [lab-web-nginx]
+        verbs: [patch, update]
+      - apiGroups: [""]
+        resources: [services]
+        resourceNames: [lab-web-nginx]
+        verbs: [patch, update]
+  - apiVersion: rbac.authorization.k8s.io/v1
+    kind: Role
+    metadata:
+      name: argocd-lab-read
+      namespace: helm-lab
+    rules:
+      - apiGroups: [apps]
+        resources: [deployments, replicasets]
+        verbs: [get, list, watch]
+      - apiGroups: [""]
+        resources: [services, pods, events]
+        verbs: [get, list, watch]
+      - apiGroups: [""]
+        resources: [pods/log]
+        verbs: [get]
+  - apiVersion: rbac.authorization.k8s.io/v1
+    kind: RoleBinding
+    metadata:
+      name: argocd-lab-reconcile
+      namespace: helm-lab
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: Role
+      name: argocd-lab-reconcile
+    subjects:
+      - kind: ServiceAccount
+        name: argocd-application-controller
+        namespace: argocd
+  - apiVersion: rbac.authorization.k8s.io/v1
+    kind: RoleBinding
+    metadata:
+      name: argocd-lab-read
+      namespace: helm-lab
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: Role
+      name: argocd-lab-read
+    subjects:
+      - kind: ServiceAccount
+        name: argocd-application-controller
+        namespace: argocd
+      - kind: ServiceAccount
+        name: argocd-server
+        namespace: argocd

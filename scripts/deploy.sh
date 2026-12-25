@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-# shellcheck source=scripts/lifecycle.sh
-source "$(dirname -- "${BASH_SOURCE[0]}")/lifecycle.sh"
+# shellcheck source=scripts/gitops.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/gitops.sh"
 
 if [[ "${1:-}" == --help || "${1:-}" == -h ]]; then
     printf 'Uso: %s\nImplanta a aplicação Helm no K3d dedicado.\n' "$0"
@@ -15,6 +15,7 @@ lock_lifecycle
 [[ "$(intent)" == RUNNING ]] || die "Inicie o laboratório antes de atualizar a aplicação."
 valid_kubeconfig || die "API Kubernetes do K3d indisponível. Execute start-lab.sh."
 ministack_service_ready || die "Endpoint interno não pronto. Execute start-lab.sh."
+assert_local_management
 deploy_application
 ministack_from_app || die "O NGINX não alcança o MiniStack local."
 smoke_test || die "Smoke test HTTP falhou."

@@ -107,3 +107,12 @@ e GHCR) depende de aprovação.
 - [ ] Publicar commits da feature e validar a CI remota com autorização.
 - [ ] Publicar a primeira imagem verificada no GHCR com autorização, registrar o digest e validar o pull no K3d.
 - [ ] Aprovar Fase 1D após os critérios no [relatório da Fase 1C](docs/fase-1c-ci-ghcr.md).
+
+### Fase 1D — ArgoCD e GitOps
+
+- [x] Versionar bootstrap não HA, AppProject, Application e valores do lab.
+- [x] Implementar seleção de autoridade, proteção do deploy local e pausa da reconciliação.
+- [x] Validar render Helm, schemas e regressão do modo local.
+- [ ] Instalar uma versão de ArgoCD e Redis aprovada no gate.
+- [ ] Aprovar a configuração na `main` e validar sync, drift, self-heal, rollback Git e dois ciclos de persistência.
+- [ ] Aprovar início da Fase 2 após os critérios do [relatório](docs/fase-1d-argocd-gitops.md).
