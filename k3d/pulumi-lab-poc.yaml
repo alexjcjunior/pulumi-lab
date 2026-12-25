@@ -1,0 +1,26 @@
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: pulumi-lab-poc
+servers: 1
+agents: 0
+image: rancher/k3s:v1.35.5-k3s1
+kubeAPI:
+  host: "127.0.0.1"
+  hostIP: "127.0.0.1"
+  hostPort: "16544"
+volumes:
+  - volume: pulumi-lab-poc-data:/var/lib/rancher/k3s
+    nodeFilters: ["server:0"]
+options:
+  k3d:
+    disableLoadbalancer: true
+    wait: true
+    timeout: "120s"
+  k3s:
+    extraArgs:
+      - arg: "--disable=traefik,servicelb,metrics-server"
+        nodeFilters: ["server:0"]
+  kubeconfig:
+    updateDefaultKubeconfig: false
+    switchCurrentContext: false
