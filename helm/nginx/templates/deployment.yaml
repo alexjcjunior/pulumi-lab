@@ -2,6 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: {{ .Release.Name }}-nginx
+  namespace: {{ .Release.Namespace }}
 spec:
   replicas: {{ .Values.replicaCount }}
   selector:
@@ -12,11 +13,38 @@ spec:
       labels:
         app: {{ .Release.Name }}-nginx
     spec:
+      automountServiceAccountToken: {{ .Values.automountServiceAccountToken }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
         - name: nginx
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          {{- $repository := required "image.repository is required" .Values.image.repository }}
+          {{- if .Values.image.digest }}
+          {{- if not (regexMatch "^sha256:[a-f0-9]{64}$" .Values.image.digest) }}
+          {{- fail "image.digest must be a sha256 digest" }}
+          {{- end }}
+          image: {{ printf "%s@%s" $repository .Values.image.digest | quote }}
+          {{- else }}
+          image: {{ printf "%s:%s" $repository (required "image.tag is required without image.digest" .Values.image.tag) | quote }}
+          {{- end }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
           ports:
-            - containerPort: 80
+            - name: http
+              containerPort: {{ .Values.containerPort }}
+          startupProbe:
+            {{- toYaml .Values.startupProbe | nindent 12 }}
+          readinessProbe:
+            {{- toYaml .Values.readinessProbe | nindent 12 }}
+          livenessProbe:
+            {{- toYaml .Values.livenessProbe | nindent 12 }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

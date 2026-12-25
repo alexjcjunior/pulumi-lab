@@ -1,28 +1,20 @@
 #!/usr/bin/env bash
-set -euo pipefail
-# shellcheck source=scripts/common.sh
-source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
-require docker kubectl helm
+set -Eeuo pipefail
+# shellcheck source=scripts/lifecycle.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/lifecycle.sh"
 
-config="${LAB_KUBECONFIG:-$HOME/.kube/pulumi-lab.kubeconfig}"
-[[ -r "$config" ]] || die "Gere o kubeconfig do laboratorio conforme o README."
+if [[ "${1:-}" == --help || "${1:-}" == -h ]]; then
+    printf 'Uso: %s\nImplanta a aplicação Helm no K3d dedicado.\n' "$0"
+    exit 0
+fi
 [[ "$#" == 0 ]] || die "Uso: $0"
-health "$@"
-server="$(kubectl --kubeconfig "$config" config view --minify -o 'jsonpath={.clusters[0].cluster.server}')"
-cluster_suffix="-${AWS_DEFAULT_REGION:-us-east-1}-${LAB_EKS_CLUSTER:-pulumi-lab-eks}"
-container_names="$(docker ps --filter 'name=^/ministack-eks-' --format '{{.Names}}')"
-matching=()
-while IFS= read -r name; do
-    if [[ "$name" == ministack-eks-*"$cluster_suffix" ]]; then
-        matching+=("$name")
-    fi
-done <<<"$container_names"
-[[ "${#matching[@]}" == 1 ]] || die "Esperado um unico container K3s do laboratorio."
-port="$(docker port "${matching[0]}" 6443/tcp)"
-[[ "$server" == https://127.0.0.1:* ]] || die "O kubeconfig deve apontar para o K3s local."
-grep -Fxq "${server#https://}" <<<"$port" || die "O kubeconfig nao aponta para a porta do K3s do lab."
-kubectl --kubeconfig "$config" --request-timeout=10s get --raw=/readyz
-helm lint helm/nginx
-helm --kubeconfig "$config" upgrade --install nginx helm/nginx \
-    --namespace lab --create-namespace --wait --timeout 3m
-kubectl --kubeconfig "$config" -n lab rollout status deployment/nginx-nginx --timeout=60s
+(( EUID != 0 )) || die "Execute sem sudo para usar as ferramentas do seu usuário."
+require docker timeout kubectl helm trivy curl
+docker_ready || die "Docker Engine indisponível."
+lock_lifecycle
+[[ "$(intent)" == RUNNING ]] || die "Inicie o laboratório antes de atualizar a aplicação."
+valid_kubeconfig || die "API Kubernetes do K3d indisponível. Execute start-lab.sh."
+ministack_service_ready || die "Endpoint interno não pronto. Execute start-lab.sh."
+deploy_application
+ministack_from_app || die "O NGINX não alcança o MiniStack local."
+smoke_test || die "Smoke test HTTP falhou."
