@@ -2,44 +2,51 @@ name: Pulumi Lab - CI
 
 on:
   push:
-    branches: [main]
-
+    branches: [main, 'feature/**', 'feature-*']
   pull_request:
     branches: [main]
-
   workflow_dispatch:
+    inputs:
+      publish_image:
+        description: Publish the scanned image to GHCR (main only)
+        type: boolean
+        required: true
+        default: false
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+env:
+  IMAGE: ghcr.io/alexjcjunior/pulumi-lab-nginx:sha-${{ github.sha }}
 
 jobs:
   validate:
     name: Validate Helm
     runs-on: ubuntu-latest
     timeout-minutes: 10
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-
-      - name: Setup Helm
-        uses: azure/setup-helm@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5
         with:
           version: 'v3.19.0'
-
-      - name: Validate Helm Chart
-        run: helm lint helm/nginx
-
-      - name: Render Helm templates
-        run: helm template lab-web helm/nginx --namespace helm-lab
+      - run: helm lint helm/nginx
+      - run: helm template lab-web helm/nginx --namespace helm-lab
 
   python-and-bash:
     name: Validate Python and Bash
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
           cache: pip
@@ -58,51 +65,145 @@ jobs:
           done
 
   security:
-    name: DevSecOps security gate
+    name: Build and scan image
     needs: [validate, python-and-bash]
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      image_id: ${{ steps.gate.outputs.image_id }}
+      artifact_name: ${{ steps.export.outputs.artifact_name }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements-dev.txt
-      - uses: azure/setup-helm@v5
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5
         with:
           version: 'v3.19.0'
-      - name: Set up Trivy
-        uses: aquasecurity/setup-trivy@e07451d2e059ed86c2870430ea286b3a9e0bf241
+      - uses: aquasecurity/setup-trivy@e07451d2e059ed86c2870430ea286b3a9e0bf241
         with:
           version: v0.76.0
-      - name: Trivy filesystem scan
-        id: filesystem
-        continue-on-error: true
+      - name: Docker build
+        id: build
+        shell: bash
         run: |
-          trivy fs --scanners vuln,secret --severity HIGH,CRITICAL --exit-code 1 .
+          docker build --platform linux/amd64 --provenance=false \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=sha-$GITHUB_SHA" \
+            --label "org.opencontainers.image.title=Pulumi Lab NGINX" \
+            --tag "$IMAGE" docker/nginx
+          echo "image_id=$(docker image inspect --format '{{.Id}}' "$IMAGE")" >> "$GITHUB_OUTPUT"
+      - name: Trivy filesystem and Python dependencies
+        id: filesystem
+        shell: bash
+        run: |
+          trivy fs --scanners vuln,secret --severity HIGH,CRITICAL --exit-code 1 \
+            --format json --output "$RUNNER_TEMP/trivy-filesystem.json" .
           mkdir -p "$RUNNER_TEMP/python-dependencies"
           python -m pip freeze > "$RUNNER_TEMP/python-dependencies/requirements.txt"
           trivy fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 "$RUNNER_TEMP/python-dependencies"
-      - name: Docker build
-        id: build
-        continue-on-error: true
-        run: docker build -t pulumi-lab-nginx:1.0.0 docker/nginx
       - name: Trivy image scan
         id: image
-        if: steps.build.outcome == 'success'
-        continue-on-error: true
-        run: trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 pulumi-lab-nginx:1.0.0
+        shell: bash
+        env:
+          BUILT_IMAGE_ID: ${{ steps.build.outputs.image_id }}
+        run: trivy image --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 "$BUILT_IMAGE_ID"
       - name: Trivy config scan
         id: config
-        continue-on-error: true
+        shell: bash
         run: |
-          helm template lab-web helm/nginx --namespace helm-lab > "$RUNNER_TEMP/helm-lab.yaml"
+          helm template lab-web helm/nginx --namespace helm-lab \
+            --set-string "image.repository=${IMAGE%:*}" \
+            --set-string "image.tag=${IMAGE##*:}" > "$RUNNER_TEMP/helm-lab.yaml"
           trivy config --severity HIGH,CRITICAL --exit-code 1 helm/nginx
           trivy config --severity HIGH,CRITICAL --exit-code 1 "$RUNNER_TEMP/helm-lab.yaml"
       - name: Security gate
-        if: always()
+        id: gate
+        if: ${{ always() }}
+        shell: bash
+        env:
+          BUILD: ${{ steps.build.outcome }}
+          FILESYSTEM: ${{ steps.filesystem.outcome }}
+          IMAGE_SCAN: ${{ steps.image.outcome }}
+          CONFIG_SCAN: ${{ steps.config.outcome }}
+          BUILT_IMAGE_ID: ${{ steps.build.outputs.image_id }}
         run: |
-          test "${{ steps.filesystem.outcome }}" = success
-          test "${{ steps.build.outcome }}" = success
-          test "${{ steps.image.outcome }}" = success
-          test "${{ steps.config.outcome }}" = success
+          for outcome in "$BUILD" "$FILESYSTEM" "$IMAGE_SCAN" "$CONFIG_SCAN"; do
+            test "$outcome" = success
+          done
+          [[ "$BUILT_IMAGE_ID" =~ ^sha256:[0-9a-f]{64}$ ]]
+          test "$(docker image inspect --format '{{.Id}}' "$IMAGE")" = "$BUILT_IMAGE_ID"
+          echo "image_id=$BUILT_IMAGE_ID" >> "$GITHUB_OUTPUT"
+      - name: Export the scanned Docker image
+        id: export
+        if: >-
+          github.event_name == 'workflow_dispatch' && inputs.publish_image &&
+          github.ref == 'refs/heads/main' && github.repository == 'alexjcjunior/pulumi-lab'
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/scanned-image"
+          cd "$RUNNER_TEMP/scanned-image"
+          docker save --output image.tar "$IMAGE"
+          sha256sum image.tar > image.tar.sha256
+          echo "artifact_name=scanned-image-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - name: Transfer the scanned image to the publish job
+        if: >-
+          github.event_name == 'workflow_dispatch' && inputs.publish_image &&
+          github.ref == 'refs/heads/main' && github.repository == 'alexjcjunior/pulumi-lab'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ steps.export.outputs.artifact_name }}
+          path: ${{ runner.temp }}/scanned-image
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  publish:
+    name: Publish approved image to GHCR
+    needs: security
+    if: >-
+      needs.security.result == 'success' &&
+      github.event_name == 'workflow_dispatch' && inputs.publish_image &&
+      github.ref == 'refs/heads/main' && github.repository == 'alexjcjunior/pulumi-lab'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ needs.security.outputs.artifact_name }}
+          path: ${{ runner.temp }}/scanned-image
+      - name: Verify and load the scanned image
+        shell: bash
+        env:
+          EXPECTED_IMAGE_ID: ${{ needs.security.outputs.image_id }}
+        run: |
+          cd "$RUNNER_TEMP/scanned-image"
+          sha256sum --check image.tar.sha256
+          docker load --input image.tar
+          [[ "$EXPECTED_IMAGE_ID" =~ ^sha256:[0-9a-f]{64}$ ]]
+          test "$(docker image inspect --format '{{.Id}}' "$IMAGE")" = "$EXPECTED_IMAGE_ID"
+      - name: Push and record the registry digest
+        id: push
+        shell: bash
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DOCKER_CONFIG: ${{ runner.temp }}/ghcr-docker-config
+        run: |
+          install -d -m 700 "$DOCKER_CONFIG"
+          trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE" | tee "$RUNNER_TEMP/ghcr-push.log"
+          digest="$(awk '/ digest: sha256:/ {for (i=1; i<NF; i++) if ($i=="digest:") print $(i+1)}' "$RUNNER_TEMP/ghcr-push.log")"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          printf 'Tag: \x60%s\x60\n\nReferência imutável: \x60%s@%s\x60\n' \
+            "$IMAGE" "${IMAGE%:*}" "$digest" >> "$GITHUB_STEP_SUMMARY"

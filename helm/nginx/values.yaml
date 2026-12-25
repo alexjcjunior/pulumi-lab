@@ -3,6 +3,8 @@ replicaCount: 2
 image:
   repository: pulumi-lab-nginx
   tag: "1.0.0"
+  # When set, the manifest digest takes precedence over the tag.
+  digest: ""
   pullPolicy: IfNotPresent
 
 containerPort: 8080

@@ -13,7 +13,11 @@ trivy config --severity HIGH,CRITICAL --exit-code 1 helm/nginx
 ./scripts/deploy.sh
 ```
 
-O script de deploy valida a porta do K3s do laboratório, verifica a imagem e o chart com Trivy e importa o arquivo Docker diretamente pelo `ctr --namespace k8s.io images import` do contêiner K3s correspondente. O Helm instala ou atualiza a release `lab-web` no namespace `helm-lab` com `--atomic` para rollback em caso de falha do upgrade. A imagem fica local no Docker e no containerd. Reimporte a imagem ao recriar o K3s.
+O script de deploy valida o K3d definitivo, verifica a imagem e o chart
+com Trivy e usa `k3d image import` quando a imagem local ainda não está
+presente no containerd. O Helm instala ou atualiza `lab-web` em `helm-lab`
+com `--atomic`. O chart permite usar uma imagem remota por digest sem
+alterar o padrão de deploy local.
 
 ## Comparação de segurança
 
@@ -34,7 +38,12 @@ Os apontamentos LOW KSV-0020 e KSV-0021 decorrem de UID e GID 101, que correspon
 
 O chart expõe HTTP na porta 8080, Service ClusterIP 80 e monta /tmp em emptyDir com limite de 64Mi. As três probes HTTP podem ser configuradas em values.yaml, com startup habilitando readiness e liveness após a inicialização. O token de service account não é montado. Recursos de CPU e memória permanecem definidos.
 
-A CI em runner hospedado executa Python, Ruff, Pytest, ShellCheck, sintaxe Bash, Helm lint/template e o job de segurança. O job inclui Trivy filesystem (vulnerabilidades e segredos), dependências instaladas, build local, scan da imagem e scan das configurações do chart e dos manifests renderizados. O gate final exige sucesso de todos os passos de segurança e falha para HIGH/CRITICAL. A execução da CI no GitHub depende da publicação posterior da branch.
+A CI mantém Python, Ruff, Pytest, ShellCheck, sintaxe Bash e Helm.
+Trivy avalia filesystem, dependências, imagem e configuração. Qualquer
+falha bloqueante impede a publicação. A publicação manual na `main`
+transfere o artefato verificado ao job com `packages: write` e registra
+o digest do GHCR após o push. A configuração local e o estado da
+validação remota estão no [relatório da Fase 1C](fase-1c-ci-ghcr.md).
 
 ## Evidências locais em 21/12/2026
 

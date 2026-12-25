@@ -244,3 +244,13 @@ O Docker limita o tráfego da integração à rede do laboratório e ao
 endpoint identificado. O Service tem endereço DNS estável para os pods.
 O Pulumi e o Kubernetes têm ciclos de vida separados. A PoC e o
 K3d anterior foram preservados com nomes e volumes distintos.
+
+## Fase 1C — Fronteira de CI e publicação
+
+A CI hospedada testa a infraestrutura Python/Bash e renderiza o chart
+localmente no runner. Ela constrói NGINX uma vez, verifica vulnerabilidades
+e transfere a imagem verificada para um job de publicação manual no GHCR.
+O registry fornece a referência por digest. O K3d preserva seu modo
+offline: carregar artefatos locais é uma operação separada da CI.
+A adoção do digest pelo cluster exige deploy autorizado. A reconciliação
+automática por ArgoCD permanece planejada. [Fase 1C](../fase-1c-ci-ghcr.md).

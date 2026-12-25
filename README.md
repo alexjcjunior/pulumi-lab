@@ -120,3 +120,12 @@ A CI do GitHub executa os checks de código, Helm e o Security Gate Trivy. O gat
 O cluster `pulumi-lab-poc` é separado do K3d operacional. Sua configuração
 está em [k3d/pulumi-lab-poc.yaml](k3d/pulumi-lab-poc.yaml). A validação e
 os critérios para a próxima fase estão em [Fase 1A](docs/fase-1a-k3d.md).
+
+## CI e imagem do NGINX
+
+A CI executa testes, lint e Security Gates em pushes da `main` e de
+branches feature, PRs com destino à `main` e execuções manuais. O fluxo
+GHCR preparado exige despacho manual autorizado na `main`. O chart
+continua usando a imagem local por padrão e aceita digest do GHCR quando
+disponível. Consulte [Fase 1C](docs/fase-1c-ci-ghcr.md) para validar o
+render, publicar e reverter versões.

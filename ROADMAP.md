@@ -99,3 +99,11 @@ O cluster definitivo `pulumi-lab` e os perfis `core`, `app` e `full` substituem 
 operação do K3d anterior. Veja os [resultados e limitações](docs/fase-1b-migracao-k3d.md).
 `data`, `gitops` e `monitoring` continuam planejados. A Fase 1C (CI remota
 e GHCR) depende de aprovação.
+
+### Fase 1C — GitHub Actions e GHCR
+
+- [x] Gatilhos, permissões mínimas, validações bloqueantes e preparação local do fluxo GHCR.
+- [x] Helm com suporte à imagem importada local e a referência de registry por digest.
+- [ ] Publicar commits da feature e validar a CI remota com autorização.
+- [ ] Publicar a primeira imagem verificada no GHCR com autorização, registrar o digest e validar o pull no K3d.
+- [ ] Aprovar Fase 1D após os critérios no [relatório da Fase 1C](docs/fase-1c-ci-ghcr.md).
