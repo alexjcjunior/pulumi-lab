@@ -30,7 +30,7 @@
 
 **Aceitação:** CI remota comprovada, prova de persistência aprovada, orçamento respeitado, imagem/digest verificados e reconciliação GitOps demonstrada. Nenhuma migração do cluster/alteração Pulumi legado sem autorização específica.
 
-## Fase 2 — Fundamentos Golang
+## Fase 2 — Fundamentos Python
 
 - [ ] Confirmar Go estável suportado, Go Modules, API HTTP mínima net/http, config env, slog, request ID, timeouts, shutdown, probes e metrics.
 - [ ] Exercícios structs/interfaces/context/goroutines/channels e testes httptest.
@@ -107,3 +107,11 @@ e GHCR) depende de aprovação.
 - [ ] Publicar commits da feature e validar a CI remota com autorização.
 - [ ] Publicar a primeira imagem verificada no GHCR com autorização, registrar o digest e validar o pull no K3d.
 - [ ] Aprovar Fase 1D após os critérios no [relatório da Fase 1C](docs/fase-1c-ci-ghcr.md).
+
+
+## Reports API Python
+
+Fase 2 implementa FastAPI, testes, hardening e prepara CI local. A
+Fase 3A prev? PostgreSQL e migra??es, condicionados ? autoriza??o. SQS,
+S3, worker Python e outbox s?o etapas posteriores. O SRE Agent Python,
+observabilidade e confiabilidade tamb?m permanecem planejados.

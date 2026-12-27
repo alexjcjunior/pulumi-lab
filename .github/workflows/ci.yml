@@ -54,9 +54,9 @@ jobs:
             requirements.txt
             requirements-dev.txt
       - run: python -m pip install -r requirements-dev.txt
-      - run: ruff check .
-      - run: ruff format --check .
-      - run: python -m pytest
+      - run: ruff check __main__.py components scripts tests
+      - run: ruff format --check __main__.py components scripts tests
+      - run: python -m pytest tests
       - run: shellcheck -x scripts/*.sh
       - shell: bash
         run: |
