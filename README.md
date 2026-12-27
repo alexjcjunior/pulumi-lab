@@ -129,3 +129,13 @@ GHCR preparado exige despacho manual autorizado na `main`. O chart
 continua usando a imagem local por padrão e aceita digest do GHCR quando
 disponível. Consulte [Fase 1C](docs/fase-1c-ci-ghcr.md) para validar o
 render, publicar e reverter versões.
+
+
+## Reports API
+
+A API FastAPI local est? em `apps/reports`. O reposit?rio ? em mem?ria,
+perde os dados ao reiniciar e n?o compartilha dados entre processos ou
+r?plicas. A imagem usa um worker Uvicorn. Autentica??o, autoriza??o,
+PostgreSQL, SQS e S3 ainda n?o est?o implementados. O ambiente ? um
+prot?tipo local. ArgoCD permanece bloqueado pelos gates de seguran?a.
+Consulte `apps/reports/README.md` para execu??o e testes.

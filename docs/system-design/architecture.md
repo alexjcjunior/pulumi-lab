@@ -6,11 +6,11 @@
 flowchart LR
   U[Cliente sintético] -->|HTTP loopback| N[NGINX endurecido]
   subgraph K["Kubernetes independente - um node"]
-    N --> A[API Go]
+    N --> A[API Python]
     A --> DB[(PostgreSQL)]
     A -. cache posterior .-> R[(Redis)]
-    DB --> O[Relay outbox Go]
-    W[Worker Go] --> DB
+    DB --> O[Relay outbox Python]
+    W[Worker Python] --> DB
     SRE[SRE Agent posterior] -. probes read-only .-> A
   end
   subgraph M["MiniStack - ciclo Docker separado"]
@@ -24,9 +24,9 @@ flowchart LR
   I[Pulumi Python + Boto3] -->|127.0.0.1:4567| M
 ```
 
-NGINX existente mantém porta 8080 e Service ClusterIP, acessível por port-forward. API e worker independentes permitem escalar processamento separadamente. PostgreSQL é fonte de verdade; SQS separa recebimento e execução; S3 guarda arquivos; Redis entra com evidência de leituras repetidas. Relay começa como goroutine supervisionada no processo worker; um deployment separado depende de métricas.
+NGINX existente mantém porta 8080 e Service ClusterIP, acessível por port-forward. API e worker independentes permitem escalar processamento separadamente. PostgreSQL é fonte de verdade; SQS separa recebimento e execução; S3 guarda arquivos; Redis entra com evidência de leituras repetidas. Relay começa como tarefa ass?ncrona supervisionada no processo worker; um deployment separado depende de métricas.
 
-MiniStack mantém as APIs AWS simuladas; Pulumi no host usa endpoints loopback explícitos. No cluster independente, o endpoint privado validado é o Service do MiniStack descrito na topologia da Fase 1B. O SDK Go planejado deverá usar esse endpoint de forma explícita, com credenciais fictícias e sem fallback para AWS real. Registro EKS simulado existente permanece legado na stack: o cluster candidato tem infraestrutura Kubernetes própria.
+MiniStack mantém as APIs AWS simuladas; Pulumi no host usa endpoints loopback explícitos. No cluster independente, o endpoint privado validado é o Service do MiniStack descrito na topologia da Fase 1B. O SDK Python planejado deverá usar esse endpoint de forma explícita, com credenciais fictícias e sem fallback para AWS real. Registro EKS simulado existente permanece legado na stack: o cluster candidato tem infraestrutura Kubernetes própria.
 
 ## Comunicação
 
@@ -34,7 +34,7 @@ MiniStack mantém as APIs AWS simuladas; Pulumi no host usa endpoints loopback e
 | --- | --- |
 | Cliente → NGINX → API | HTTP JSON/CSV, body limitado, request ID, timeout |
 | API/relay/worker → DB | SQL, pool limitado, transações curtas, queries parametrizadas |
-| Relay → SQS | SDK Go, evento versionado report_id/event_id e trace |
+| Relay → SQS | SDK Python, evento versionado report_id/event_id e trace |
 | Worker → SQS | Long polling, at-least-once, visibility renovável, ACK durável |
 | Worker/API → S3 | Bucket privado, upload/download limitado, chave por tentativa |
 | API → Redis (posterior) | Cache-aside, TTL, fallback DB |
